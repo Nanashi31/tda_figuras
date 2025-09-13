@@ -1,242 +1,223 @@
 # ui.py
-# Ventana base (Tkinter) para la aplicación de Figuras geométricas.
-# Todos los nombres de clases, métodos y variables son completos (sin abreviaturas).
-# Esta versión incluye:
-#   - Ventana principal con estilos básicos
-#   - Selector de figura (Rectángulo, Cuadrado, Círculo, Triángulo)
-#   - Campos de entrada dinámicos según la figura seleccionada
-#   - Botones Calcular y Limpiar
-#   - Área de resultados de solo lectura
-#   - Validación de números decimales con punto
-#   - Enter (Return) ejecuta Calcular
-#   - Enfoque automático en el primer campo de cada figura
+# Interfaz Tkinter para calcular área y perímetro de Rectángulo, Cuadrado, Círculo y Triángulo.
+# - Nombres completos (sin abreviaturas).
+# - Campos de entrada dinámicos según la figura.
+# - Validación de decimales con punto.
+# - Resultados con 4 decimales.
+# - Panel lateral de imagen (opcional con Pillow).
+# Nota: requiere modelos.py con Rectangulo, Cuadrado, Circulo, Triangulo.
 
 import tkinter as tk
 from tkinter import ttk, messagebox
+import tkinter.font as tkfont
 import re
+from pathlib import Path
 
-# Importamos las clases de la capa de modelos (POO)
+# Imágenes (opcional). Si no hay Pillow, mostraremos texto de respaldo.
+try:
+    from PIL import Image, ImageTk  # pip install pillow
+except ImportError:
+    Image = ImageTk = None
+
+# Lógica POO (asegúrate de tener modelos.py en el mismo directorio)
 from modelos import Rectangulo, Cuadrado, Circulo, Triangulo
 
 
 class FormularioFiguras(ttk.Frame):
     """
     Ventana principal de la aplicación.
-    Contiene el título, el selector de figura, los campos de entrada dinámicos,
-    los botones de acción y el área de resultados.
+    Contiene: título, selector de figura, campos dinámicos, botones y resultados.
     """
 
-    def __init__(self, ventanaPrincipal: tk.Tk):
-        # Inicializa el Frame raíz y define margen interno (padding)
-        super().__init__(ventanaPrincipal, padding=16)
+    def __init__(self, ventana_principal: tk.Tk):
+        super().__init__(ventana_principal, padding=16)
 
-        # 1) Configuración de la ventana principal
-        ventanaPrincipal.title("Aplicación de Figuras Geométricas")
-        ventanaPrincipal.geometry("700x500")
-        ventanaPrincipal.resizable(False, False)  # fijo para evitar que se deforme el diseño
+        # 1) Configuración de la ventana
+        ventana_principal.title("Aplicación de Figuras Geométricas")
+        ventana_principal.geometry("900x520")   # un poco más ancho para la imagen lateral
+        ventana_principal.resizable(False, False)
 
-        # 2) Estilos básicos para un aspecto consistente
+        # 2) Estilos básicos y fuentes
         estilo = ttk.Style()
         try:
-            estilo.theme_use("clam")  # tema con colores consistentes en ttk
+            estilo.theme_use("clam")
         except tk.TclError:
             pass
+        estilo.configure("MarcoRaiz.TFrame", background="#f5f6f8")
         estilo.configure("MarcoTarjeta.TFrame", background="#ffffff", relief="groove", borderwidth=1)
         estilo.configure("TButton", padding=6)
         estilo.configure("TLabel", padding=4)
 
-        # 3) Distribución principal del Frame raíz
+        # Fuentes seguras usando tkfont.Font (evita errores con espacios en el nombre de la familia)
+        self.fuente_titulo = tkfont.Font(family="Segoe UI", size=14, weight="bold")
+        self.fuente_subtitulo = tkfont.Font(family="Segoe UI", size=10, weight="bold")
+        self.fuente_base = tkfont.Font(family="Segoe UI", size=10)
+
+        # 3) Frame raíz
+        self.configure(style="MarcoRaiz.TFrame")
         self.grid(column=0, row=0, sticky="nsew")
-        self.columnconfigure(0, weight=1)  # permite que la columna crezca si hiciera falta
+        self.columnconfigure(0, weight=1)
 
-        # 4) Título superior
-        self.etiquetaTitulo = ttk.Label(
-            self,
-            text="Calculadora de Área y Perímetro de Figuras",
-            font=("Segoe UI", 14, "bold"),
-            name="etiquetaTitulo"
+        # 4) Título
+        self.etiqueta_titulo = ttk.Label(
+            self, text="Calculadora de Área y Perímetro de Figuras", font=self.fuente_titulo, name="etiquetaTitulo"
         )
-        self.etiquetaTitulo.grid(column=0, row=0, sticky="w", pady=(0, 12))
+        self.etiqueta_titulo.grid(column=0, row=0, sticky="w", pady=(0, 12))
 
-        # 5) Marco central (tarjeta) que contendrá selector, campos, botones y resultados
-        self.marcoTarjeta = ttk.Frame(self, style="MarcoTarjeta.TFrame", padding=12, name="marcoTarjeta")
-        self.marcoTarjeta.grid(column=0, row=1, sticky="nsew")
-        self.marcoTarjeta.columnconfigure(0, weight=1)
-        self.marcoTarjeta.columnconfigure(1, weight=1)
+        # 5) Tarjeta central
+        self.marco_tarjeta = ttk.Frame(self, style="MarcoTarjeta.TFrame", padding=12, name="marcoTarjeta")
+        self.marco_tarjeta.grid(column=0, row=1, sticky="nsew")
+        # columnas: 0 etiquetas, 1 entradas, 2 imagen
+        self.marco_tarjeta.columnconfigure(0, weight=1)
+        self.marco_tarjeta.columnconfigure(1, weight=1)
+        self.marco_tarjeta.columnconfigure(2, weight=0)  # fija para imagen
 
-        # 6) Selector de figura geométrica (Combobox)
-        self.etiquetaFigura = ttk.Label(self.marcoTarjeta, text="Figura geométrica:", name="etiquetaFigura")
-        self.etiquetaFigura.grid(column=0, row=0, sticky="w")
+        # 6) Panel de imagen (derecha)
+        self.marco_imagen = ttk.Frame(self.marco_tarjeta, style="MarcoTarjeta.TFrame", padding=8, name="marcoImagen")
+        self.marco_imagen.grid(column=2, row=0, rowspan=6, sticky="nsew", padx=(12, 0))
+        self.etiqueta_imagen_titulo = ttk.Label(
+            self.marco_imagen, text="Vista de la figura", font=self.fuente_subtitulo
+        )
+        self.etiqueta_imagen_titulo.grid(column=0, row=0, sticky="w", pady=(0, 8))
+        self.etiqueta_imagen_figura = ttk.Label(self.marco_imagen)  # aquí va la imagen o el texto de respaldo
+        self.etiqueta_imagen_figura.grid(column=0, row=1, sticky="n", pady=4)
 
-        self.selectorFigura = ttk.Combobox(
-            self.marcoTarjeta,
+        # 7) Selector de figura
+        self.etiqueta_figura = ttk.Label(self.marco_tarjeta, text="Figura geométrica:", font=self.fuente_base)
+        self.etiqueta_figura.grid(column=0, row=0, sticky="w")
+        self.selector_figura = ttk.Combobox(
+            self.marco_tarjeta,
             state="readonly",
             values=["Rectángulo", "Cuadrado", "Círculo", "Triángulo"],
             name="selectorFigura"
         )
-        self.selectorFigura.grid(column=1, row=0, sticky="ew", padx=8, pady=4)
+        self.selector_figura.grid(column=1, row=0, sticky="ew", padx=8, pady=4)
 
-        # 7) Botones de acción (Calcular y Limpiar)
-        self.botonCalcular = ttk.Button(
-            self.marcoTarjeta,
-            text="Calcular",
-            name="botonCalcular",
-            command=self.ejecutar_calculo  # enlazamos con el método que realiza los cálculos
+        # 8) Botones
+        self.boton_calcular = ttk.Button(
+            self.marco_tarjeta, text="Calcular", command=self.ejecutar_calculo, name="botonCalcular"
         )
-        self.botonCalcular.grid(column=0, row=1, sticky="w", pady=8)
-
-        self.botonLimpiar = ttk.Button(
-            self.marcoTarjeta,
-            text="Limpiar",
-            name="botonLimpiar",
-            command=self.limpiar_formulario  # enlazamos con el método que limpia y reinicia
+        self.boton_calcular.grid(column=0, row=1, sticky="w", pady=8)
+        self.boton_limpiar = ttk.Button(
+            self.marco_tarjeta, text="Limpiar", command=self.limpiar_formulario, name="botonLimpiar"
         )
-        self.botonLimpiar.grid(column=1, row=1, sticky="e", pady=8)
+        self.boton_limpiar.grid(column=1, row=1, sticky="e", pady=8)
 
-        # Permitir que la tecla Enter ejecute el cálculo desde cualquier parte de la ventana
-        self.marcoTarjeta.bind_all("<Return>", lambda e: self.ejecutar_calculo())
+        # Enter ejecuta Calcular
+        self.marco_tarjeta.bind_all("<Return>", lambda e: self.ejecutar_calculo())
 
-        # 8) Marco donde aparecerán los campos de entrada (dinámicos por figura)
-        self.marcoCamposEntrada = ttk.Frame(self.marcoTarjeta, name="marcoCamposEntrada")
-        self.marcoCamposEntrada.grid(column=0, row=2, columnspan=2, sticky="nsew", pady=(8, 8))
-        self.marcoCamposEntrada.columnconfigure(0, weight=1)
-        self.marcoCamposEntrada.columnconfigure(1, weight=1)
+        # 9) Marco de campos dinámicos
+        self.marco_campos_entrada = ttk.Frame(self.marco_tarjeta, name="marcoCamposEntrada")
+        self.marco_campos_entrada.grid(column=0, row=2, columnspan=2, sticky="nsew", pady=(8, 8))
+        self.marco_campos_entrada.columnconfigure(0, weight=1)
+        self.marco_campos_entrada.columnconfigure(1, weight=1)
 
-        # 9) Área de resultados (Text de solo lectura)
-        self.etiquetaResultado = ttk.Label(self.marcoTarjeta, text="Resultado del cálculo:", name="etiquetaResultado")
-        self.etiquetaResultado.grid(column=0, row=3, sticky="w", pady=(8, 4))
-
-        self.cuadroTextoResultado = tk.Text(
-            self.marcoTarjeta,
-            height=5,
-            width=60,
-            state="disabled",   # modo solo lectura
-            name="cuadroTextoResultado"
+        # 10) Resultado
+        self.etiqueta_resultado = ttk.Label(self.marco_tarjeta, text="Resultado del cálculo:", font=self.fuente_subtitulo)
+        self.etiqueta_resultado.grid(column=0, row=3, sticky="w", pady=(8, 4))
+        self.cuadro_texto_resultado = tk.Text(
+            self.marco_tarjeta, height=5, width=60, state="disabled", name="cuadroTextoResultado"
         )
-        self.cuadroTextoResultado.grid(column=0, row=4, columnspan=2, sticky="ew")
+        self.cuadro_texto_resultado.grid(column=0, row=4, columnspan=2, sticky="ew")
 
-        # 10) Nota inferior (información al usuario)
-        self.etiquetaNota = ttk.Label(
-            self,
-            text="Entradas decimales con punto. Validaremos las cifras y mostraremos mensajes claros.",
-            name="etiquetaNota"
+        # 11) Nota
+        self.etiqueta_nota = ttk.Label(
+            self, text="Usa punto decimal. Ejemplos válidos: 5, 5.0, .5, -3.2", font=self.fuente_base
         )
-        self.etiquetaNota.grid(column=0, row=2, sticky="w", pady=8)
+        self.etiqueta_nota.grid(column=0, row=2, sticky="w", pady=8)
 
-        # 11) Enlazamos el cambio del selector de figura a la actualización de campos
-        self.selectorFigura.bind("<<ComboboxSelected>>", self.actualizar_campos_por_figura)
-
-        # 12) Estado inicial: seleccionamos Rectángulo y pintamos sus campos
-        self.selectorFigura.current(0)
+        # 12) Eventos y estado inicial
+        self.selector_figura.bind("<<ComboboxSelected>>", self.actualizar_campos_por_figura)
+        self.selector_figura.current(0)
         self.actualizar_campos_por_figura()
 
-    # ---------------------------------------------------------
-    # Métodos de construcción dinámica de campos de entrada
-    # ---------------------------------------------------------
+        # 13) Cargar imágenes una sola vez y mostrar la inicial
+        self.inicializar_imagenes()
+        self.mostrar_imagen_figura(self.selector_figura.get())
+
+    # ---------------------- Construcción dinámica ----------------------
 
     def limpiar_marco_campos(self):
-        """
-        Elimina cualquier widget existente dentro del marco de campos de entrada.
-        Esto permite redibujar los controles según la figura elegida.
-        """
-        for widget in self.marcoCamposEntrada.winfo_children():
+        """Elimina widgets existentes en el marco de campos para reconstruirlos."""
+        for widget in self.marco_campos_entrada.winfo_children():
             widget.destroy()
 
     def actualizar_campos_por_figura(self, evento=None):
-        """
-        Borra los campos actuales y crea nuevos campos según la figura seleccionada
-        en el combobox self.selectorFigura. Además, enfoca el primer campo.
-        """
+        """Crea los campos adecuados según la figura seleccionada y enfoca el primero."""
         self.limpiar_marco_campos()
-        figura = self.selectorFigura.get()
+        figura = self.selector_figura.get()
         fila = 0
-        primer_campo_entry = None  # para asignar el enfoque al final
+        primer_entry = None
 
         if figura == "Rectángulo":
-            etiqueta_base = ttk.Label(self.marcoCamposEntrada, text="Base del rectángulo:")
-            etiqueta_base.grid(column=0, row=fila, sticky="w")
-            self.entradaBaseRectangulo = ttk.Entry(self.marcoCamposEntrada, name="entradaBaseRectangulo")
-            self.entradaBaseRectangulo.grid(column=1, row=fila, sticky="ew", padx=8, pady=4)
-            fila += 1
+            ttk.Label(self.marco_campos_entrada, text="Base del rectángulo:", font=self.fuente_base)\
+               .grid(column=0, row=fila, sticky="w")
+            self.entrada_base_rectangulo = ttk.Entry(self.marco_campos_entrada, name="entradaBaseRectangulo")
+            self.entrada_base_rectangulo.grid(column=1, row=fila, sticky="ew", padx=8, pady=4); fila += 1
 
-            etiqueta_altura = ttk.Label(self.marcoCamposEntrada, text="Altura del rectángulo:")
-            etiqueta_altura.grid(column=0, row=fila, sticky="w")
-            self.entradaAlturaRectangulo = ttk.Entry(self.marcoCamposEntrada, name="entradaAlturaRectangulo")
-            self.entradaAlturaRectangulo.grid(column=1, row=fila, sticky="ew", padx=8, pady=4)
-            fila += 1
+            ttk.Label(self.marco_campos_entrada, text="Altura del rectángulo:", font=self.fuente_base)\
+               .grid(column=0, row=fila, sticky="w")
+            self.entrada_altura_rectangulo = ttk.Entry(self.marco_campos_entrada, name="entradaAlturaRectangulo")
+            self.entrada_altura_rectangulo.grid(column=1, row=fila, sticky="ew", padx=8, pady=4); fila += 1
 
-            primer_campo_entry = self.entradaBaseRectangulo
+            primer_entry = self.entrada_base_rectangulo
 
         elif figura == "Cuadrado":
-            etiqueta_lado = ttk.Label(self.marcoCamposEntrada, text="Lado del cuadrado:")
-            etiqueta_lado.grid(column=0, row=fila, sticky="w")
-            self.entradaLadoCuadrado = ttk.Entry(self.marcoCamposEntrada, name="entradaLadoCuadrado")
-            self.entradaLadoCuadrado.grid(column=1, row=fila, sticky="ew", padx=8, pady=4)
-            fila += 1
-
-            primer_campo_entry = self.entradaLadoCuadrado
+            ttk.Label(self.marco_campos_entrada, text="Lado del cuadrado:", font=self.fuente_base)\
+               .grid(column=0, row=fila, sticky="w")
+            self.entrada_lado_cuadrado = ttk.Entry(self.marco_campos_entrada, name="entradaLadoCuadrado")
+            self.entrada_lado_cuadrado.grid(column=1, row=fila, sticky="ew", padx=8, pady=4); fila += 1
+            primer_entry = self.entrada_lado_cuadrado
 
         elif figura == "Círculo":
-            etiqueta_radio = ttk.Label(self.marcoCamposEntrada, text="Radio del círculo:")
-            etiqueta_radio.grid(column=0, row=fila, sticky="w")
-            self.entradaRadioCirculo = ttk.Entry(self.marcoCamposEntrada, name="entradaRadioCirculo")
-            self.entradaRadioCirculo.grid(column=1, row=fila, sticky="ew", padx=8, pady=4)
-            fila += 1
-
-            primer_campo_entry = self.entradaRadioCirculo
+            ttk.Label(self.marco_campos_entrada, text="Radio del círculo:", font=self.fuente_base)\
+               .grid(column=0, row=fila, sticky="w")
+            self.entrada_radio_circulo = ttk.Entry(self.marco_campos_entrada, name="entradaRadioCirculo")
+            self.entrada_radio_circulo.grid(column=1, row=fila, sticky="ew", padx=8, pady=4); fila += 1
+            primer_entry = self.entrada_radio_circulo
 
         elif figura == "Triángulo":
-            # Campos para área
-            etiqueta_base_t = ttk.Label(self.marcoCamposEntrada, text="Base del triángulo (para área):")
-            etiqueta_base_t.grid(column=0, row=fila, sticky="w")
-            self.entradaBaseTriangulo = ttk.Entry(self.marcoCamposEntrada, name="entradaBaseTriangulo")
-            self.entradaBaseTriangulo.grid(column=1, row=fila, sticky="ew", padx=8, pady=4)
-            fila += 1
+            ttk.Label(self.marco_campos_entrada, text="Base del triángulo (para área):", font=self.fuente_base)\
+               .grid(column=0, row=fila, sticky="w")
+            self.entrada_base_triangulo = ttk.Entry(self.marco_campos_entrada, name="entradaBaseTriangulo")
+            self.entrada_base_triangulo.grid(column=1, row=fila, sticky="ew", padx=8, pady=4); fila += 1
 
-            etiqueta_altura_t = ttk.Label(self.marcoCamposEntrada, text="Altura del triángulo (para área):")
-            etiqueta_altura_t.grid(column=0, row=fila, sticky="w")
-            self.entradaAlturaTriangulo = ttk.Entry(self.marcoCamposEntrada, name="entradaAlturaTriangulo")
-            self.entradaAlturaTriangulo.grid(column=1, row=fila, sticky="ew", padx=8, pady=4)
-            fila += 1
+            ttk.Label(self.marco_campos_entrada, text="Altura del triángulo (para área):", font=self.fuente_base)\
+               .grid(column=0, row=fila, sticky="w")
+            self.entrada_altura_triangulo = ttk.Entry(self.marco_campos_entrada, name="entradaAlturaTriangulo")
+            self.entrada_altura_triangulo.grid(column=1, row=fila, sticky="ew", padx=8, pady=4); fila += 1
 
-            # Separador visual
-            ttk.Separator(self.marcoCamposEntrada).grid(column=0, row=fila, columnspan=2, sticky="ew", pady=6)
-            fila += 1
+            ttk.Separator(self.marco_campos_entrada).grid(column=0, row=fila, columnspan=2, sticky="ew", pady=6); fila += 1
 
-            # Campos opcionales para perímetro (si se quieren calcular los 3 lados)
-            etiqueta_lado_a = ttk.Label(self.marcoCamposEntrada, text="Lado A del triángulo (para perímetro):")
-            etiqueta_lado_a.grid(column=0, row=fila, sticky="w")
-            self.entradaLadoATriangulo = ttk.Entry(self.marcoCamposEntrada, name="entradaLadoATriangulo")
-            self.entradaLadoATriangulo.grid(column=1, row=fila, sticky="ew", padx=8, pady=4)
-            fila += 1
+            ttk.Label(self.marco_campos_entrada, text="Lado A del triángulo (para perímetro):", font=self.fuente_base)\
+               .grid(column=0, row=fila, sticky="w")
+            self.entrada_lado_a_triangulo = ttk.Entry(self.marco_campos_entrada, name="entradaLadoATriangulo")
+            self.entrada_lado_a_triangulo.grid(column=1, row=fila, sticky="ew", padx=8, pady=4); fila += 1
 
-            etiqueta_lado_b = ttk.Label(self.marcoCamposEntrada, text="Lado B del triángulo (para perímetro):")
-            etiqueta_lado_b.grid(column=0, row=fila, sticky="w")
-            self.entradaLadoBTriangulo = ttk.Entry(self.marcoCamposEntrada, name="entradaLadoBTriangulo")
-            self.entradaLadoBTriangulo.grid(column=1, row=fila, sticky="ew", padx=8, pady=4)
-            fila += 1
+            ttk.Label(self.marco_campos_entrada, text="Lado B del triángulo (para perímetro):", font=self.fuente_base)\
+               .grid(column=0, row=fila, sticky="w")
+            self.entrada_lado_b_triangulo = ttk.Entry(self.marco_campos_entrada, name="entradaLadoBTriangulo")
+            self.entrada_lado_b_triangulo.grid(column=1, row=fila, sticky="ew", padx=8, pady=4); fila += 1
 
-            etiqueta_lado_c = ttk.Label(self.marcoCamposEntrada, text="Lado C del triángulo (para perímetro):")
-            etiqueta_lado_c.grid(column=0, row=fila, sticky="w")
-            self.entradaLadoCTriangulo = ttk.Entry(self.marcoCamposEntrada, name="entradaLadoCTriangulo")
-            self.entradaLadoCTriangulo.grid(column=1, row=fila, sticky="ew", padx=8, pady=4)
-            fila += 1
+            ttk.Label(self.marco_campos_entrada, text="Lado C del triángulo (para perímetro):", font=self.fuente_base)\
+               .grid(column=0, row=fila, sticky="w")
+            self.entrada_lado_c_triangulo = ttk.Entry(self.marco_campos_entrada, name="entradaLadoCTriangulo")
+            self.entrada_lado_c_triangulo.grid(column=1, row=fila, sticky="ew", padx=8, pady=4); fila += 1
 
-            primer_campo_entry = self.entradaBaseTriangulo
+            primer_entry = self.entrada_base_triangulo
 
-        # Enfoque automático en el primer campo creado para la figura seleccionada
-        if primer_campo_entry is not None:
-            primer_campo_entry.focus_set()
+        # Enfocar el primer campo creado
+        if primer_entry is not None:
+            primer_entry.focus_set()
 
-    # ---------------------------------------------------------
-    # Métodos de validación, cálculo y utilitarios de UI
-    # ---------------------------------------------------------
+        # Actualiza imagen lateral
+        self.mostrar_imagen_figura(figura)
+
+    # ------------------------- Utilidades de UI -------------------------
 
     def obtener_valor_decimal(self, entrada_widget: ttk.Entry, nombre_campo: str) -> float:
         """
-        Lee el texto de un Entry y valida que sea un número decimal con punto.
-        Acepta: 5, 5.0, .5, -3.2   Rechaza: 5,2  5..2  abc  vacío.
-        Devuelve el float validado o lanza ValueError con un mensaje claro.
+        Valida un número decimal con punto. Acepta 5, 5.0, .5, -3.2. Rechaza 5,2 5..2 abc vacío.
         """
         patron_decimal = re.compile(r'^[+-]?(\d+(\.\d+)?|\.\d+)$')
         texto = (entrada_widget.get() or "").strip()
@@ -248,106 +229,118 @@ class FormularioFiguras(ttk.Frame):
             raise ValueError(f'El campo "{nombre_campo}" no es un número decimal válido.')
 
     def mostrar_resultado(self, area: float, perimetro: float | None):
-        """
-        Muestra el resultado formateado en el cuadro de texto de solo lectura.
-        Si el perímetro es None, muestra un mensaje indicándolo.
-        """
+        """Pinta el área y el perímetro con 4 decimales en el cuadro de resultados."""
         texto = f"Área: {area:.4f}\n"
         if perimetro is None:
             texto += "Perímetro: ingresa los tres lados del triángulo."
         else:
             texto += f"Perímetro: {perimetro:.4f}"
 
-        self.cuadroTextoResultado.configure(state="normal")
-        self.cuadroTextoResultado.delete("1.0", "end")
-        self.cuadroTextoResultado.insert("1.0", texto)
-        self.cuadroTextoResultado.configure(state="disabled")
+        self.cuadro_texto_resultado.configure(state="normal")
+        self.cuadro_texto_resultado.delete("1.0", "end")
+        self.cuadro_texto_resultado.insert("1.0", texto)
+        self.cuadro_texto_resultado.configure(state="disabled")
 
     def limpiar_formulario(self):
-        """
-        Borra los campos de entrada actuales y el resultado,
-        vuelve a seleccionar Rectángulo y reconstruye los campos por defecto.
-        """
-        for widget in self.marcoCamposEntrada.winfo_children():
+        """Limpia entradas y resultados, y vuelve a Rectángulo como estado inicial."""
+        for widget in self.marco_campos_entrada.winfo_children():
             if isinstance(widget, ttk.Entry):
                 widget.delete(0, "end")
-
-        self.cuadroTextoResultado.configure(state="normal")
-        self.cuadroTextoResultado.delete("1.0", "end")
-        self.cuadroTextoResultado.configure(state="disabled")
-
-        self.selectorFigura.current(0)
+        self.cuadro_texto_resultado.configure(state="normal")
+        self.cuadro_texto_resultado.delete("1.0", "end")
+        self.cuadro_texto_resultado.configure(state="disabled")
+        self.selector_figura.current(0)
         self.actualizar_campos_por_figura()
 
-        # Enfocar el primer campo de Rectángulo si existe
-        if hasattr(self, "entradaBaseRectangulo"):
-            self.entradaBaseRectangulo.focus_set()
+    # --------------------------- Cálculo POO ---------------------------
 
     def ejecutar_calculo(self):
-        """
-        Obtiene la figura seleccionada, valida y lee los valores de entrada,
-        crea el objeto de la figura (POO), calcula área y perímetro y
-        muestra el resultado. Maneja errores de validación con messagebox.
-        """
-        figura_seleccionada = self.selectorFigura.get()
-
+        """Valida entradas, crea la figura POO y muestra resultados. Maneja errores con messagebox."""
+        figura = self.selector_figura.get()
         try:
-            if figura_seleccionada == "Rectángulo":
-                base = self.obtener_valor_decimal(self.entradaBaseRectangulo, "Base del rectángulo")
-                altura = self.obtener_valor_decimal(self.entradaAlturaRectangulo, "Altura del rectángulo")
-                figura = Rectangulo(base, altura)
-                self.mostrar_resultado(figura.area(), figura.perimetro())
+            if figura == "Rectángulo":
+                base = self.obtener_valor_decimal(self.entrada_base_rectangulo, "Base del rectángulo")
+                altura = self.obtener_valor_decimal(self.entrada_altura_rectangulo, "Altura del rectángulo")
+                obj = Rectangulo(base, altura)
+                self.mostrar_resultado(obj.area(), obj.perimetro())
 
-            elif figura_seleccionada == "Cuadrado":
-                lado = self.obtener_valor_decimal(self.entradaLadoCuadrado, "Lado del cuadrado")
-                figura = Cuadrado(lado)
-                self.mostrar_resultado(figura.area(), figura.perimetro())
+            elif figura == "Cuadrado":
+                lado = self.obtener_valor_decimal(self.entrada_lado_cuadrado, "Lado del cuadrado")
+                obj = Cuadrado(lado)
+                self.mostrar_resultado(obj.area(), obj.perimetro())
 
-            elif figura_seleccionada == "Círculo":
-                radio = self.obtener_valor_decimal(self.entradaRadioCirculo, "Radio del círculo")
-                figura = Circulo(radio)  # lanza ValueError si radio negativo
-                self.mostrar_resultado(figura.area(), figura.perimetro())
+            elif figura == "Círculo":
+                radio = self.obtener_valor_decimal(self.entrada_radio_circulo, "Radio del círculo")
+                obj = Circulo(radio)  # valida radio >= 0
+                self.mostrar_resultado(obj.area(), obj.perimetro())
 
-            elif figura_seleccionada == "Triángulo":
-                # Área con base y altura
-                base = self.obtener_valor_decimal(self.entradaBaseTriangulo, "Base del triángulo")
-                altura = self.obtener_valor_decimal(self.entradaAlturaTriangulo, "Altura del triángulo")
+            elif figura == "Triángulo":
+                base = self.obtener_valor_decimal(self.entrada_base_triangulo, "Base del triángulo")
+                altura = self.obtener_valor_decimal(self.entrada_altura_triangulo, "Altura del triángulo")
 
-                # Lados opcionales para perímetro
-                lado_a_texto = self.entradaLadoATriangulo.get().strip() if hasattr(self, "entradaLadoATriangulo") else ""
-                lado_b_texto = self.entradaLadoBTriangulo.get().strip() if hasattr(self, "entradaLadoBTriangulo") else ""
-                lado_c_texto = self.entradaLadoCTriangulo.get().strip() if hasattr(self, "entradaLadoCTriangulo") else ""
+                # Lados opcionales
+                a_txt = self.entrada_lado_a_triangulo.get().strip() if hasattr(self, "entrada_lado_a_triangulo") else ""
+                b_txt = self.entrada_lado_b_triangulo.get().strip() if hasattr(self, "entrada_lado_b_triangulo") else ""
+                c_txt = self.entrada_lado_c_triangulo.get().strip() if hasattr(self, "entrada_lado_c_triangulo") else ""
 
-                lado_a = self.obtener_valor_decimal(self.entradaLadoATriangulo, "Lado A del triángulo") if lado_a_texto else None
-                lado_b = self.obtener_valor_decimal(self.entradaLadoBTriangulo, "Lado B del triángulo") if lado_b_texto else None
-                lado_c = self.obtener_valor_decimal(self.entradaLadoCTriangulo, "Lado C del triángulo") if lado_c_texto else None
+                a = self.obtener_valor_decimal(self.entrada_lado_a_triangulo, "Lado A del triángulo") if a_txt else None
+                b = self.obtener_valor_decimal(self.entrada_lado_b_triangulo, "Lado B del triángulo") if b_txt else None
+                c = self.obtener_valor_decimal(self.entrada_lado_c_triangulo, "Lado C del triángulo") if c_txt else None
 
-                figura = Triangulo(base, altura, lado_a, lado_b, lado_c)
-                area = figura.area()
-                # El perímetro solo es posible si hay 3 lados, si no, mostramos None
+                obj = Triangulo(base, altura, a, b, c)
+                area = obj.area()
                 try:
-                    perimetro = figura.perimetro()
+                    perimetro = obj.perimetro()
                 except ValueError:
                     perimetro = None
-
                 self.mostrar_resultado(area, perimetro)
 
             else:
-                # Caso imposible si el combobox está bien configurado
                 self.mostrar_resultado(0.0, None)
 
-        except ValueError as error:
-            messagebox.showwarning("Entrada inválida", str(error))
+        except ValueError as err:
+            messagebox.showwarning("Entrada inválida", str(err))
+
+    # ------------------------- Imágenes (opcional) -------------------------
+
+    def cargar_imagen_figura(self, nombre_archivo: str, tamaño=(128, 128)):
+        """Carga un PNG de assets/ y lo redimensiona. Devuelve PhotoImage o None si no hay Pillow/archivo."""
+        if Image is None or ImageTk is None:
+            return None
+        ruta = Path(__file__).parent / "assets" / nombre_archivo
+        if not ruta.exists():
+            return None
+        img = Image.open(ruta).convert("RGBA")
+        img = img.resize(tamaño, Image.LANCZOS)
+        return ImageTk.PhotoImage(img)
+
+    def inicializar_imagenes(self):
+        """Cachea imágenes por figura para no recargarlas en cada cambio."""
+        self.cache_imagenes = {
+            "Rectángulo": self.cargar_imagen_figura("rectangulo.png"),
+            "Cuadrado":   self.cargar_imagen_figura("cuadrado.png"),
+            "Círculo":    self.cargar_imagen_figura("circulo.png"),
+            "Triángulo":  self.cargar_imagen_figura("triangulo.png"),
+        }
+
+    def mostrar_imagen_figura(self, nombre_figura: str):
+        """Muestra la imagen de la figura o texto de respaldo si no hay imagen."""
+        if not hasattr(self, "cache_imagenes"):
+            self.inicializar_imagenes()
+        img = self.cache_imagenes.get(nombre_figura)
+        if img is not None:
+            self.etiqueta_imagen_figura.configure(image=img, text="")
+            self.etiqueta_imagen_figura.image = img  # evitar que el GC la borre
+        else:
+            self.etiqueta_imagen_figura.configure(image="", text=f"[{nombre_figura}]")
+            self.etiqueta_imagen_figura.image = None
 
 
 def main():
-    """
-    Punto de entrada de la aplicación.
-    Crea la ventana principal, instancia el formulario y arranca el loop de eventos.
-    """
+    """Punto de entrada: crea ventana y lanza el loop de eventos."""
     ventana = tk.Tk()
-    aplicacion = FormularioFiguras(ventana)
-    ventana.name = "ventanaPrincipalFiguras"  # nombre lógico para depurar o validar
+    app = FormularioFiguras(ventana)
+    ventana.name = "ventanaPrincipalFiguras"
     ventana.mainloop()
 
 
