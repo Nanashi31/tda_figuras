@@ -1,43 +1,29 @@
-# ui.py
-# Interfaz Tkinter para calcular área y perímetro de Rectángulo, Cuadrado, Círculo y Triángulo.
-# - Nombres completos (sin abreviaturas).
-# - Campos de entrada dinámicos según la figura.
-# - Validación de decimales con punto.
-# - Resultados con 4 decimales.
-# - Panel lateral de imagen (opcional con Pillow).
-# Nota: requiere modelos.py con Rectangulo, Cuadrado, Circulo, Triangulo.
-
 import tkinter as tk
 from tkinter import ttk, messagebox
 import tkinter.font as tkfont
 import re
 from pathlib import Path
 
-# Imágenes (opcional). Si no hay Pillow, mostraremos texto de respaldo.
+# Imágenes
 try:
     from PIL import Image, ImageTk  # pip install pillow
 except ImportError:
     Image = ImageTk = None
 
-# Lógica POO (asegúrate de tener modelos.py en el mismo directorio)
 from modelos import Rectangulo, Cuadrado, Circulo, Triangulo
 
-
+#Ventana principal de la aplicación
 class FormularioFiguras(ttk.Frame):
-    """
-    Ventana principal de la aplicación.
-    Contiene: título, selector de figura, campos dinámicos, botones y resultados.
-    """
 
     def __init__(self, ventana_principal: tk.Tk):
         super().__init__(ventana_principal, padding=16)
 
-        # 1) Configuración de la ventana
+        #Configuración de la ventana
         ventana_principal.title("Aplicación de Figuras Geométricas")
-        ventana_principal.geometry("900x520")   # un poco más ancho para la imagen lateral
+        ventana_principal.geometry("900x520")  
         ventana_principal.resizable(False, False)
 
-        # 2) Estilos básicos y fuentes
+        #Estilos y fuentes
         estilo = ttk.Style()
         try:
             estilo.theme_use("clam")
@@ -48,31 +34,32 @@ class FormularioFiguras(ttk.Frame):
         estilo.configure("TButton", padding=6)
         estilo.configure("TLabel", padding=4)
 
-        # Fuentes seguras usando tkfont.Font (evita errores con espacios en el nombre de la familia)
+        # Fuentes seguras usando tkfont.Font
         self.fuente_titulo = tkfont.Font(family="Segoe UI", size=14, weight="bold")
         self.fuente_subtitulo = tkfont.Font(family="Segoe UI", size=10, weight="bold")
         self.fuente_base = tkfont.Font(family="Segoe UI", size=10)
 
-        # 3) Frame raíz
+        #Frame raíz
         self.configure(style="MarcoRaiz.TFrame")
         self.grid(column=0, row=0, sticky="nsew")
         self.columnconfigure(0, weight=1)
 
-        # 4) Título
+        #Título
         self.etiqueta_titulo = ttk.Label(
             self, text="Calculadora de Área y Perímetro de Figuras", font=self.fuente_titulo, name="etiquetaTitulo"
         )
         self.etiqueta_titulo.grid(column=0, row=0, sticky="w", pady=(0, 12))
 
-        # 5) Tarjeta central
+        # Tarjeta central
         self.marco_tarjeta = ttk.Frame(self, style="MarcoTarjeta.TFrame", padding=12, name="marcoTarjeta")
         self.marco_tarjeta.grid(column=0, row=1, sticky="nsew")
-        # columnas: 0 etiquetas, 1 entradas, 2 imagen
+
+        # columnas
         self.marco_tarjeta.columnconfigure(0, weight=1)
         self.marco_tarjeta.columnconfigure(1, weight=1)
         self.marco_tarjeta.columnconfigure(2, weight=0)  # fija para imagen
 
-        # 6) Panel de imagen (derecha)
+        #Panel de imagen
         self.marco_imagen = ttk.Frame(self.marco_tarjeta, style="MarcoTarjeta.TFrame", padding=8, name="marcoImagen")
         self.marco_imagen.grid(column=2, row=0, rowspan=6, sticky="nsew", padx=(12, 0))
         self.etiqueta_imagen_titulo = ttk.Label(
@@ -82,7 +69,7 @@ class FormularioFiguras(ttk.Frame):
         self.etiqueta_imagen_figura = ttk.Label(self.marco_imagen)  # aquí va la imagen o el texto de respaldo
         self.etiqueta_imagen_figura.grid(column=0, row=1, sticky="n", pady=4)
 
-        # 7) Selector de figura
+        # Selector de figura
         self.etiqueta_figura = ttk.Label(self.marco_tarjeta, text="Figura geométrica:", font=self.fuente_base)
         self.etiqueta_figura.grid(column=0, row=0, sticky="w")
         self.selector_figura = ttk.Combobox(
@@ -93,7 +80,7 @@ class FormularioFiguras(ttk.Frame):
         )
         self.selector_figura.grid(column=1, row=0, sticky="ew", padx=8, pady=4)
 
-        # 8) Botones
+        # Botones
         self.boton_calcular = ttk.Button(
             self.marco_tarjeta, text="Calcular", command=self.ejecutar_calculo, name="botonCalcular"
         )
@@ -106,13 +93,13 @@ class FormularioFiguras(ttk.Frame):
         # Enter ejecuta Calcular
         self.marco_tarjeta.bind_all("<Return>", lambda e: self.ejecutar_calculo())
 
-        # 9) Marco de campos dinámicos
+        # Marco de campos dinámicos
         self.marco_campos_entrada = ttk.Frame(self.marco_tarjeta, name="marcoCamposEntrada")
         self.marco_campos_entrada.grid(column=0, row=2, columnspan=2, sticky="nsew", pady=(8, 8))
         self.marco_campos_entrada.columnconfigure(0, weight=1)
         self.marco_campos_entrada.columnconfigure(1, weight=1)
 
-        # 10) Resultado
+        # Resultado
         self.etiqueta_resultado = ttk.Label(self.marco_tarjeta, text="Resultado del cálculo:", font=self.fuente_subtitulo)
         self.etiqueta_resultado.grid(column=0, row=3, sticky="w", pady=(8, 4))
         self.cuadro_texto_resultado = tk.Text(
@@ -120,28 +107,29 @@ class FormularioFiguras(ttk.Frame):
         )
         self.cuadro_texto_resultado.grid(column=0, row=4, columnspan=2, sticky="ew")
 
-        # 11) Nota
+        # Nota
         self.etiqueta_nota = ttk.Label(
             self, text="Usa punto decimal. Ejemplos válidos: 5, 5.0, .5, -3.2", font=self.fuente_base
         )
         self.etiqueta_nota.grid(column=0, row=2, sticky="w", pady=8)
 
-        # 12) Eventos y estado inicial
+        # Eventos y estado inicial
         self.selector_figura.bind("<<ComboboxSelected>>", self.actualizar_campos_por_figura)
         self.selector_figura.current(0)
         self.actualizar_campos_por_figura()
 
-        # 13) Cargar imágenes una sola vez y mostrar la inicial
+        # Cargar imágenes una sola vez y mostrar la inicial
         self.inicializar_imagenes()
         self.mostrar_imagen_figura(self.selector_figura.get())
 
-    # ---------------------- Construcción dinámica ----------------------
-
+    # ---Construcción dinámica---
+    
+    # Limpia el marco de los campos al cambiar de figura
     def limpiar_marco_campos(self):
-        """Elimina widgets existentes en el marco de campos para reconstruirlos."""
         for widget in self.marco_campos_entrada.winfo_children():
             widget.destroy()
 
+    # Crea los campos adecuados para cada figura al cambiar
     def actualizar_campos_por_figura(self, evento=None):
         """Crea los campos adecuados según la figura seleccionada y enfoca el primero."""
         self.limpiar_marco_campos()
@@ -213,12 +201,10 @@ class FormularioFiguras(ttk.Frame):
         # Actualiza imagen lateral
         self.mostrar_imagen_figura(figura)
 
-    # ------------------------- Utilidades de UI -------------------------
+    # ---Utilidades de UI---
 
+    #Valida los numeros decimales
     def obtener_valor_decimal(self, entrada_widget: ttk.Entry, nombre_campo: str) -> float:
-        """
-        Valida un número decimal con punto. Acepta 5, 5.0, .5, -3.2. Rechaza 5,2 5..2 abc vacío.
-        """
         patron_decimal = re.compile(r'^[+-]?(\d+(\.\d+)?|\.\d+)$')
         texto = (entrada_widget.get() or "").strip()
         if not texto or not patron_decimal.match(texto):
@@ -228,8 +214,8 @@ class FormularioFiguras(ttk.Frame):
         except Exception:
             raise ValueError(f'El campo "{nombre_campo}" no es un número decimal válido.')
 
+    #Muestra los resultados en el campo de resultados
     def mostrar_resultado(self, area: float, perimetro: float | None):
-        """Pinta el área y el perímetro con 4 decimales en el cuadro de resultados."""
         texto = f"Área: {area:.4f}\n"
         if perimetro is None:
             texto += "Perímetro: ingresa los tres lados del triángulo."
@@ -241,6 +227,7 @@ class FormularioFiguras(ttk.Frame):
         self.cuadro_texto_resultado.insert("1.0", texto)
         self.cuadro_texto_resultado.configure(state="disabled")
 
+    # Limpia los formularios al apretar el boton de limpiar
     def limpiar_formulario(self):
         """Limpia entradas y resultados, y vuelve a Rectángulo como estado inicial."""
         for widget in self.marco_campos_entrada.winfo_children():
@@ -252,10 +239,10 @@ class FormularioFiguras(ttk.Frame):
         self.selector_figura.current(0)
         self.actualizar_campos_por_figura()
 
-    # --------------------------- Cálculo POO ---------------------------
+    # --- Cálculo  ---
 
+    #Valida las entradas, crea la figura y muestra los resultados
     def ejecutar_calculo(self):
-        """Valida entradas, crea la figura POO y muestra resultados. Maneja errores con messagebox."""
         figura = self.selector_figura.get()
         try:
             if figura == "Rectángulo":
@@ -301,10 +288,10 @@ class FormularioFiguras(ttk.Frame):
         except ValueError as err:
             messagebox.showwarning("Entrada inválida", str(err))
 
-    # ------------------------- Imágenes (opcional) -------------------------
+    # --- Imágenes  ---
 
+    #Carga las imagenes y las redimenciona
     def cargar_imagen_figura(self, nombre_archivo: str, tamaño=(128, 128)):
-        """Carga un PNG de assets/ y lo redimensiona. Devuelve PhotoImage o None si no hay Pillow/archivo."""
         if Image is None or ImageTk is None:
             return None
         ruta = Path(__file__).parent / "assets" / nombre_archivo
@@ -314,8 +301,8 @@ class FormularioFiguras(ttk.Frame):
         img = img.resize(tamaño, Image.LANCZOS)
         return ImageTk.PhotoImage(img)
 
+    #Hace cache de las imagenes para no recargarlas con cada cambio
     def inicializar_imagenes(self):
-        """Cachea imágenes por figura para no recargarlas en cada cambio."""
         self.cache_imagenes = {
             "Rectángulo": self.cargar_imagen_figura("rectangulo.png"),
             "Cuadrado":   self.cargar_imagen_figura("cuadrado.png"),
@@ -323,8 +310,8 @@ class FormularioFiguras(ttk.Frame):
             "Triángulo":  self.cargar_imagen_figura("triangulo.png"),
         }
 
+    #Muestra la imagen de la figura o en caso de que no haya una imagen se muestre un texto de respaldo
     def mostrar_imagen_figura(self, nombre_figura: str):
-        """Muestra la imagen de la figura o texto de respaldo si no hay imagen."""
         if not hasattr(self, "cache_imagenes"):
             self.inicializar_imagenes()
         img = self.cache_imagenes.get(nombre_figura)
@@ -335,9 +322,8 @@ class FormularioFiguras(ttk.Frame):
             self.etiqueta_imagen_figura.configure(image="", text=f"[{nombre_figura}]")
             self.etiqueta_imagen_figura.image = None
 
-
+# Punto de entrada. Crea ventana y lanza el loop de eventos
 def main():
-    """Punto de entrada: crea ventana y lanza el loop de eventos."""
     ventana = tk.Tk()
     app = FormularioFiguras(ventana)
     ventana.name = "ventanaPrincipalFiguras"

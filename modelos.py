@@ -1,29 +1,19 @@
-# modelos.py
-# Capa de lógica: aquí viven las figuras (POO).
 from abc import ABC, abstractmethod
 import math
 
 class Figura(ABC):
-    """
-    Contrato común para cualquier figura geométrica.
-    Obliga a implementar area() y perimetro() en las subclases.
-    """
 
+    #Devuelve el area de las figuras
     @abstractmethod
     def area(self) -> float:
-        """Devuelve el área de la figura."""
         raise NotImplementedError
 
+    #Devuelve el perimetro de las figuras
     @abstractmethod
     def perimetro(self) -> float:
-        """Devuelve el perímetro (o longitud de borde) de la figura."""
         raise NotImplementedError
     
 class Rectangulo(Figura):
-    """
-    Representa un rectángulo definido por su base y su altura.
-    Hereda de Figura e implementa area() y perimetro().
-    """
 
     def __init__(self, base: float, altura: float):
         self.base = base
@@ -38,10 +28,6 @@ class Rectangulo(Figura):
         return 2 * (self.base + self.altura)
     
 class Cuadrado(Figura):
-    """
-    Representa un cuadrado definido por un solo lado.
-    Hereda de Figura e implementa area() y perimetro().
-    """
 
     def __init__(self, lado: float):
         self.lado = lado
@@ -55,9 +41,6 @@ class Cuadrado(Figura):
         return 4 * self.lado
     
 class Circulo(Figura):
-    """
-    Representa un círculo definido por su radio.
-    """
 
     def __init__(self, radio: float):
         if radio < 0:
@@ -73,11 +56,6 @@ class Circulo(Figura):
         return 2 * math.pi * self.radio
     
 class Triangulo(Figura):
-    """
-    Representa un triángulo.
-    - Para área: requiere base y altura.
-    - Para perímetro: requiere los tres lados (a, b, c).
-    """
 
     def __init__(self, base: float, altura: float, a: float = None, b: float = None, c: float = None):
         self.base = base
