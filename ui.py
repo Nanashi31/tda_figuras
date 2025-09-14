@@ -12,6 +12,33 @@ except ImportError:
 
 from modelos import Rectangulo, Cuadrado, Circulo, Triangulo
 
+# Al inicio de ui.py
+import sys
+from pathlib import Path
+
+def ruta_assets() -> Path:
+    if getattr(sys, 'frozen', False) and hasattr(sys, '_MEIPASS'):
+        # Ejecutándose como .exe
+        base = Path(sys._MEIPASS)
+    else:
+        # Ejecución normal
+        base = Path(__file__).parent
+    return base / "assets"
+
+
+def cargar_imagen_figura(self, nombre_archivo: str, tamaño=(128, 128)):
+    if Image is None or ImageTk is None:
+        return None
+    ruta = ruta_assets() / nombre_archivo
+    if not ruta.exists():
+        # Depurar en caso de nombre mal escrito
+        print(f"[AVISO] No encontré la imagen: {ruta}")
+        return None
+    img = Image.open(ruta).convert("RGBA")
+    img = img.resize(tamaño, Image.LANCZOS)
+    return ImageTk.PhotoImage(img)
+
+
 #Ventana principal de la aplicación
 class FormularioFiguras(ttk.Frame):
 

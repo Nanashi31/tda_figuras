@@ -1,0 +1,1 @@
+*La carpeta /dist contiene el ejecutable de la aplicacion llamado ui.exe
